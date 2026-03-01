@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RoleAI Analyzer — AI Agent Replacement Score</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --bg: #06070f;
+      --surface: rgba(255,255,255,0.04);
+      --surface-hover: rgba(255,255,255,0.07);
+      --border: rgba(255,255,255,0.08);
+      --border-active: rgba(99,102,241,0.5);
+      --primary: #6366f1;
+      --cyan: #22d3ee;
+      --purple: #a78bfa;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --orange: #f97316;
+      --red: #ef4444;
+      --text: #f1f5f9;
+      --muted: #64748b;
+      --muted-light: #94a3b8;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background ── */
+    .bg-wrap {
+      position: fixed; inset: 0; z-index: 0; overflow: hidden;
+    }
+    .bg-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,0.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+    }
+    .bg-glow {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.15;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+    .bg-glow-1 { width: 600px; height: 600px; background: var(--primary); top: -200px; left: -200px; }
+    .bg-glow-2 { width: 500px; height: 500px; background: var(--cyan); bottom: -200px; right: -200px; animation-delay: -6s; }
+    @keyframes drift { from { transform: translate(0,0); } to { transform: translate(40px, 30px); } }
+
+    /* ── Layout ── */
+    .app {
+      position: relative; z-index: 1;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+      min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+
+    /* ── Screens ── */
+    .screen { width: 100%; }
+    .screen.hidden { display: none; }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in { animation: slideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* ── Branding ── */
+    .brand {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .brand-logo {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      font-size: 0.8rem; font-weight: 700; letter-spacing: 0.15em;
+      text-transform: uppercase; color: var(--muted-light);
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.9rem; border-radius: 999px;
+      margin-bottom: 1.25rem;
+    }
+    .brand-logo span { width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .brand h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 900; letter-spacing: -0.03em; line-height: 1.1;
+      background: linear-gradient(135deg, #e0e7ff 0%, var(--cyan) 40%, var(--purple) 80%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .brand p { color: var(--muted-light); margin-top: 0.75rem; font-size: 1.05rem; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 1.25rem;
+      padding: 2rem;
+      backdrop-filter: blur(24px);
+      width: 100%;
+    }
+
+    /* ── Role input screen ── */
+    .input-label {
+      font-size: 0.9rem; color: var(--muted-light); margin-bottom: 0.75rem;
+      font-weight: 500;
+    }
+    .role-input {
+      width: 100%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid var(--border);
+      border-radius: 0.875rem;
+      padding: 1rem 1.25rem;
+      color: var(--text);
+      font-size: 1.15rem;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s;
+      margin-bottom: 1.25rem;
+    }
+    .role-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+    }
+    .role-input::placeholder { color: var(--muted); }
+
+    .hint-chips {
+      display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.5rem;
+    }
+    .hint-chip {
+      font-size: 0.78rem; padding: 0.3rem 0.7rem;
+      border: 1px solid var(--border); border-radius: 999px;
+      color: var(--muted-light); cursor: pointer;
+      transition: all 0.2s; background: transparent;
+    }
+    .hint-chip:hover { border-color: var(--primary); color: var(--text); background: rgba(99,102,241,0.1); }
+
+    .start-btn {
+      width: 100%; padding: 1rem;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      border: none; border-radius: 0.875rem;
+      color: white; font-size: 1rem; font-weight: 700; cursor: pointer;
+      transition: all 0.25s; letter-spacing: 0.01em;
+    }
+    .start-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(99,102,241,0.35); }
+    .start-btn:active { transform: translateY(0); }
+
+    .meta-hint {
+      text-align: center; margin-top: 1.25rem;
+      color: var(--muted); font-size: 0.82rem;
+      display: flex; align-items: center; justify-content: center; gap: 1rem;
+    }
+    .meta-hint span { display: flex; align-items: center; gap: 0.3rem; }
+
+    /* ── Question screen ── */
+    .q-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 1.25rem;
+    }
+    .role-pill {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.35rem 0.85rem; border-radius: 999px;
+      background: rgba(99,102,241,0.12); border: 1px solid rgba(99,102,241,0.25);
+      font-size: 0.8rem; font-weight: 600; color: var(--purple);
+      max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .q-count { font-size: 0.85rem; color: var(--muted); }
+
+    .progress-track {
+      width: 100%; height: 3px;
+      background: var(--border); border-radius: 999px;
+      overflow: hidden; margin-bottom: 1.75rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--primary));
+      border-radius: 999px;
+      transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .q-tag { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cyan); margin-bottom: 0.6rem; }
+    .q-text { font-size: 1.25rem; font-weight: 700; line-height: 1.45; margin-bottom: 1.75rem; }
+
+    .options { display: flex; flex-direction: column; gap: 0.6rem; }
+    .option {
+      display: flex; align-items: center; gap: 0.85rem;
+      padding: 0.85rem 1.1rem;
+      border: 1px solid var(--border); border-radius: 0.75rem;
+      cursor: pointer; transition: all 0.2s;
+      background: transparent; text-align: left; color: var(--text);
+      font-size: 0.95rem;
+    }
+    .option:hover { border-color: rgba(99,102,241,0.4); background: rgba(99,102,241,0.07); }
+    .option.selected {
+      border-color: var(--cyan); background: rgba(34,211,238,0.08);
+    }
+    .opt-radio {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid var(--muted); flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .option.selected .opt-radio { border-color: var(--cyan); background: var(--cyan); }
+    .opt-radio::after {
+      content: ''; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--bg); opacity: 0; transition: opacity 0.2s;
+    }
+    .option.selected .opt-radio::after { opacity: 1; }
+
+    .q-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 1.5rem;
+    }
+    .q-back {
+      padding: 0.7rem 1.25rem; background: transparent;
+      border: 1px solid var(--border); border-radius: 0.75rem;
+      color: var(--muted-light); font-size: 0.9rem; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .q-back:hover { border-color: var(--muted-light); color: var(--text); }
+    .q-next {
+      padding: 0.7rem 1.75rem;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      border: none; border-radius: 0.75rem;
+      color: white; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+      transition: all 0.25s; opacity: 0.35; pointer-events: none;
+    }
+    .q-next.active { opacity: 1; pointer-events: all; }
+    .q-next.active:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(99,102,241,0.35); }
+
+    /* ── Analysis screen ── */
+    .analysis-wrap { text-align: center; padding: 3rem 0; }
+    .spinner-ring {
+      width: 72px; height: 72px; margin: 0 auto 1.75rem;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,0.06);
+      border-top-color: var(--cyan);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .analysis-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .analysis-status { color: var(--muted-light); font-size: 0.95rem; transition: opacity 0.3s; }
+
+    .analysis-steps {
+      display: flex; flex-direction: column; gap: 0.6rem;
+      margin-top: 2rem; text-align: left;
+    }
+    .step {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 0.65rem 1rem; border-radius: 0.625rem;
+      font-size: 0.875rem; color: var(--muted); transition: all 0.4s;
+    }
+    .step.done { color: var(--text); background: rgba(255,255,255,0.03); border: 1px solid var(--border); }
+    .step-icon { font-size: 1rem; width: 20px; text-align: center; }
+
+    /* ── Results screen ── */
+    .results-header { text-align: center; margin-bottom: 1.75rem; }
+
+    .gauge-wrap {
+      position: relative; width: 200px; height: 200px;
+      margin: 0 auto 1.25rem;
+    }
+    .gauge-wrap svg { transform: rotate(-90deg); }
+    .gauge-text {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none;
+    }
+    .gauge-number {
+      font-size: 3.5rem; font-weight: 900; line-height: 1;
+      background: linear-gradient(135deg, var(--cyan), var(--primary));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .gauge-out { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 0.2rem; }
+
+    .score-verdict { font-size: 1.35rem; font-weight: 800; margin-bottom: 0.5rem; }
+    .score-blurb { color: var(--muted-light); font-size: 0.9rem; line-height: 1.6; max-width: 480px; margin: 0 auto; }
+
+    .risk-bar {
+      display: flex; align-items: center; gap: 0.75rem;
+      margin: 1.25rem auto 0; max-width: 420px;
+      padding: 0.75rem 1rem; background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border); border-radius: 0.75rem;
+    }
+    .risk-label { font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
+    .risk-track {
+      flex: 1; height: 6px; border-radius: 999px;
+      background: linear-gradient(90deg, var(--green), var(--yellow), var(--orange), var(--red));
+      position: relative;
+    }
+    .risk-marker {
+      position: absolute; top: 50%;
+      width: 14px; height: 14px; border-radius: 50%;
+      background: white; border: 2px solid var(--bg);
+      box-shadow: 0 0 8px rgba(255,255,255,0.6);
+      transform: translate(-50%, -50%);
+      transition: left 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* ── Suggestions ── */
+    .section-title {
+      font-size: 1rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted-light);
+      display: flex; align-items: center; gap: 0.5rem;
+      margin: 1.75rem 0 1rem;
+    }
+    .section-title::before, .section-title::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+
+    .sug-card {
+      padding: 1.25rem; border: 1px solid var(--border); border-radius: 1rem;
+      margin-bottom: 0.75rem; background: rgba(255,255,255,0.02);
+      opacity: 0; animation: slideUp 0.5s cubic-bezier(0.22,1,0.36,1) forwards;
+    }
+    .sug-head {
+      display: flex; align-items: flex-start; gap: 0.875rem; margin-bottom: 0.75rem;
+    }
+    .sug-icon {
+      width: 44px; height: 44px; border-radius: 0.625rem; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem;
+    }
+    .sug-meta { flex: 1; }
+    .sug-name { font-size: 0.975rem; font-weight: 700; margin-bottom: 0.3rem; }
+    .sug-badge {
+      display: inline-block; font-size: 0.68rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.07em;
+      padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid;
+    }
+    .badge-full    { color: #22d3ee; border-color: rgba(34,211,238,0.4); background: rgba(34,211,238,0.08); }
+    .badge-partial { color: #a78bfa; border-color: rgba(167,139,250,0.4); background: rgba(167,139,250,0.08); }
+    .badge-augment { color: #6366f1; border-color: rgba(99,102,241,0.4); background: rgba(99,102,241,0.08); }
+    .sug-desc { font-size: 0.875rem; color: var(--muted-light); line-height: 1.65; }
+
+    /* ── Restart ── */
+    .restart-wrap { margin-top: 1.75rem; display: flex; gap: 0.75rem; }
+    .btn-restart {
+      flex: 1; padding: 0.9rem;
+      background: linear-gradient(135deg, var(--primary), var(--purple));
+      border: none; border-radius: 0.875rem;
+      color: white; font-size: 0.95rem; font-weight: 700; cursor: pointer;
+      transition: all 0.25s;
+    }
+    .btn-restart:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(99,102,241,0.35); }
+    .btn-share {
+      padding: 0.9rem 1.25rem;
+      background: transparent; border: 1px solid var(--border);
+      border-radius: 0.875rem; color: var(--muted-light);
+      font-size: 0.95rem; font-weight: 600; cursor: pointer;
+      transition: all 0.25s;
+    }
+    .btn-share:hover { border-color: var(--muted-light); color: var(--text); }
+  </style>
+</head>
+<body>
+<div class="bg-wrap">
+  <div class="bg-grid"></div>
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+</div>
+
+<div class="app">
+
+  <!-- ────────────── SCREEN 1: WELCOME ────────────── -->
+  <div id="s-welcome" class="screen animate-in">
+    <div class="brand">
+      <div class="brand-logo"><span></span> RoleAI Analyzer</div>
+      <h1>Will AI Replace<br>Your Role?</h1>
+      <p>Answer 10 questions — get your AI replacement score<br>and 5 strategies to embed agents into your work.</p>
+    </div>
+
+    <div class="card">
+      <div class="input-label">Enter the role or job title you want to analyze</div>
+      <input
+        type="text" id="role-input" class="role-input"
+        placeholder="e.g. Financial Analyst, Customer Support, Nurse…"
+        maxlength="80" autocomplete="off"
+      />
+      <div class="hint-chips" id="hint-chips">
+        <button class="hint-chip" onclick="fillRole('Customer Support Agent')">Customer Support Agent</button>
+        <button class="hint-chip" onclick="fillRole('Financial Analyst')">Financial Analyst</button>
+        <button class="hint-chip" onclick="fillRole('Software Engineer')">Software Engineer</button>
+        <button class="hint-chip" onclick="fillRole('Nurse')">Nurse</button>
+        <button class="hint-chip" onclick="fillRole('Marketing Manager')">Marketing Manager</button>
+        <button class="hint-chip" onclick="fillRole('Data Entry Clerk')">Data Entry Clerk</button>
+        <button class="hint-chip" onclick="fillRole('Journalist')">Journalist</button>
+        <button class="hint-chip" onclick="fillRole('Lawyer')">Lawyer</button>
+      </div>
+      <button class="start-btn" onclick="startAnalysis()">Start Analysis →</button>
+    </div>
+
+    <div class="meta-hint">
+      <span>🎯 10 questions</span>
+      <span>📊 AI score 1–10</span>
+      <span>🚀 5 AI strategies</span>
+    </div>
+  </div>
+
+  <!-- ────────────── SCREEN 2: QUESTIONS ────────────── -->
+  <div id="s-questions" class="screen hidden">
+    <div class="q-header">
+      <div class="role-pill" id="role-pill">🎯 Role</div>
+      <div class="q-count" id="q-count">1 of 10</div>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="card" id="q-card"></div>
+  </div>
+
+  <!-- ────────────── SCREEN 3: ANALYSIS ────────────── -->
+  <div id="s-analysis" class="screen hidden">
+    <div class="card analysis-wrap">
+      <div class="spinner-ring"></div>
+      <div class="analysis-title">Analyzing Role Profile</div>
+      <div class="analysis-status" id="analysis-status">Processing your responses…</div>
+      <div class="analysis-steps" id="analysis-steps">
+        <div class="step" id="step-1"><span class="step-icon">⏳</span> Mapping responses to AI capability dimensions</div>
+        <div class="step" id="step-2"><span class="step-icon">⏳</span> Evaluating automation and augmentation potential</div>
+        <div class="step" id="step-3"><span class="step-icon">⏳</span> Scoring replacement likelihood</div>
+        <div class="step" id="step-4"><span class="step-icon">⏳</span> Generating personalized AI strategies</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ────────────── SCREEN 4: RESULTS ────────────── -->
+  <div id="s-results" class="screen hidden">
+    <div id="results-content"></div>
+  </div>
+
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════════ */
+const QUESTIONS = [
+  {
+    id:'Q1', theme:'Routine',
+    text:'How much of your daily work consists of repetitive, routine tasks?',
+    opts:[
+      {v:1, l:'Almost never — every task is unique and different'},
+      {v:2, l:'Occasionally — some predictable patterns exist'},
+      {v:3, l:'Mixed — routine and novel tasks are roughly equal'},
+      {v:4, l:'Mostly routine with occasional variation'},
+      {v:5, l:'Almost entirely repetitive and predictable'}
+    ]
+  },
+  {
+    id:'Q2', theme:'Data & Information',
+    text:'How much does your role involve processing, analyzing, or interpreting data and information?',
+    opts:[
+      {v:1, l:'Rarely — I work mainly with people or physical things'},
+      {v:2, l:'Occasionally — some data review required'},
+      {v:3, l:'Regularly — data is a meaningful part of my work'},
+      {v:4, l:'Frequently — data analysis is a major responsibility'},
+      {v:5, l:'Constantly — my role is almost entirely data-driven'}
+    ]
+  },
+  {
+    id:'Q3', theme:'Physical Presence',
+    text:'How important is physical presence, touch, or manual dexterity in performing your role?',
+    opts:[
+      {v:1, l:'Not at all — I work fully digitally or remotely'},
+      {v:2, l:'Slightly — occasional in-person tasks'},
+      {v:3, l:'Moderately — some hands-on work is required'},
+      {v:4, l:'Very — physical skill is core to the role'},
+      {v:5, l:'Essential — direct physical action is everything'}
+    ]
+  },
+  {
+    id:'Q4', theme:'Creativity',
+    text:'How much creative thinking, original ideas, or novel problem-solving does your role require?',
+    opts:[
+      {v:1, l:'Rarely — I follow established, defined processes'},
+      {v:2, l:'Sometimes — creative when problems arise'},
+      {v:3, l:'Often — creativity is regularly needed'},
+      {v:4, l:'Frequently — innovation is core to my output'},
+      {v:5, l:'Always — generating new ideas IS my primary output'}
+    ]
+  },
+  {
+    id:'Q5', theme:'Human Interaction',
+    text:'How much of your work involves real-time conversations, relationship-building, or live collaboration?',
+    opts:[
+      {v:1, l:'Very little — I mostly work independently on tasks'},
+      {v:2, l:'Some meetings and check-ins throughout the week'},
+      {v:3, l:'Regular collaboration with colleagues or clients'},
+      {v:4, l:'A lot — human connection is central to my value'},
+      {v:5, l:'Almost entirely — my role IS human-to-human interaction'}
+    ]
+  },
+  {
+    id:'Q6', theme:'Emotional Intelligence',
+    text:'How critical is empathy, emotional intelligence, or reading and responding to human emotions in your role?',
+    opts:[
+      {v:1, l:'Not important — purely technical or analytical work'},
+      {v:2, l:'Slightly — basic professional rapport is helpful'},
+      {v:3, l:'Moderately — understanding others improves outcomes'},
+      {v:4, l:'Very important — emotional dynamics drive results'},
+      {v:5, l:'Critical — genuine human connection is irreplaceable'}
+    ]
+  },
+  {
+    id:'Q7', theme:'Structured Processes',
+    text:'How clearly defined, rule-based, or standardized are the processes in your role?',
+    opts:[
+      {v:1, l:'Very fluid — I define my own approach each time'},
+      {v:2, l:'Loose guidelines — mostly judgment-based'},
+      {v:3, l:'Mix of defined rules and situational judgment'},
+      {v:4, l:'Well-structured with clear procedures and criteria'},
+      {v:5, l:'Highly rigid — strict protocols with little deviation'}
+    ]
+  },
+  {
+    id:'Q8', theme:'Specialized Knowledge',
+    text:'How much specialized domain expertise or professional knowledge does your role require?',
+    opts:[
+      {v:1, l:'Minimal — most people could get up to speed quickly'},
+      {v:2, l:'Basic — a few weeks of training is sufficient'},
+      {v:3, l:'Intermediate — months of learning required'},
+      {v:4, l:'Advanced — years of experience and expertise needed'},
+      {v:5, l:'Highly specialized — rare, deep, or credentialed expertise'}
+    ]
+  },
+  {
+    id:'Q9', theme:'High-Stakes Decisions',
+    text:'How often does your role require making high-stakes decisions with significant consequences?',
+    opts:[
+      {v:1, l:'Rarely — decisions are low-risk and easily reversible'},
+      {v:2, l:'Occasionally — some meaningful choices arise'},
+      {v:3, l:'Regularly — important decisions come up often'},
+      {v:4, l:'Frequently — most decisions have real impact'},
+      {v:5, l:'Constantly — every decision carries significant weight'}
+    ]
+  },
+  {
+    id:'Q10', theme:'Content Generation',
+    text:'How much of your output involves producing text, reports, documentation, or structured written content?',
+    opts:[
+      {v:1, l:'Very little — I produce actions or results, not documents'},
+      {v:2, l:'Some — occasional notes or emails'},
+      {v:3, l:'Moderate — regular writing is part of the role'},
+      {v:4, l:'A lot — reports and documentation are key deliverables'},
+      {v:5, l:'Mostly — writing and structured content is my main output'}
+    ]
+  }
+];
+
+const SUGGESTIONS = [
+  {
+    title:'Intelligent Workflow Automation Agent',
+    icon:'⚡', iconBg:'rgba(234,179,8,0.12)',
+    type:'full',
+    desc:'Deploy an AI agent to manage and execute all routine, rule-based workflows end-to-end. The agent follows defined procedures, triggers actions automatically, handles edge cases, and escalates only true exceptions — cutting manual execution time by up to 80%.',
+    rel:{Q1:2.2, Q7:1.8, Q2:0.5}
+  },
+  {
+    title:'AI-Powered Data Analysis & Reporting Engine',
+    icon:'📊', iconBg:'rgba(34,211,238,0.1)',
+    type:'full',
+    desc:'Replace manual data processing with an AI agent that continuously ingests, analyzes, and visualizes information from all your data sources. It produces real-time dashboards and narrative reports — delivering insight in seconds instead of hours.',
+    rel:{Q2:2.2, Q7:1.2, Q10:0.8}
+  },
+  {
+    title:'24/7 Conversational AI Front-Line Agent',
+    icon:'🤖', iconBg:'rgba(99,102,241,0.12)',
+    type:'partial',
+    desc:'Embed a conversational AI agent to handle all first-contact interactions around the clock — answering questions, qualifying requests, and resolving common cases autonomously. Complex or sensitive conversations are seamlessly handed off to humans with full context.',
+    rel:{Q5:2.0, Q1:1.2, Q7:1.0}
+  },
+  {
+    title:'AI Decision Intelligence & Advisory System',
+    icon:'🧠', iconBg:'rgba(167,139,250,0.12)',
+    type:'augment',
+    desc:'Integrate an AI co-pilot that analyzes available data, models outcomes, and presents ranked recommendations before each significant decision. Human judgment stays in control — but with AI-powered evidence, scenario modeling, and risk assessment alongside every choice.',
+    rel:{Q9:2.0, Q2:1.3, Q8:0.8}
+  },
+  {
+    title:'Autonomous Content Generation Agent',
+    icon:'📝', iconBg:'rgba(239,68,68,0.1)',
+    type:'full',
+    desc:'Automate document creation with an AI agent that drafts reports, proposals, summaries, emails, and structured content from raw inputs. Provide the key facts and objectives — the agent produces polished, on-brand first drafts ready for human review and approval.',
+    rel:{Q10:2.2, Q2:0.9, Q1:0.6}
+  },
+  {
+    title:'Organizational Knowledge Base AI',
+    icon:'🗄️', iconBg:'rgba(34,197,94,0.1)',
+    type:'augment',
+    desc:'Train an AI agent on all institutional knowledge, procedures, policies, and domain expertise. It becomes an always-available expert that answers questions, surfaces relevant context, guides decision-making, and ensures knowledge doesn\'t walk out the door.',
+    rel:{Q8:2.0, Q5:0.9, Q2:0.7}
+  },
+  {
+    title:'Continuous Monitoring & Anomaly Detection Agent',
+    icon:'🔍', iconBg:'rgba(234,179,8,0.1)',
+    type:'full',
+    desc:'Deploy an AI agent to watch systems, processes, and data streams 24/7. It identifies patterns, detects anomalies, flags risks, and sends alerts — eliminating the need for constant manual oversight and catching issues before they escalate.',
+    rel:{Q2:1.8, Q7:1.8, Q1:1.2}
+  },
+  {
+    title:'AI-Augmented Creative Partner',
+    icon:'🎨', iconBg:'rgba(244,63,94,0.1)',
+    type:'augment',
+    desc:'Integrate AI tools as a creative collaborator — not a replacement. The AI generates alternatives, expands on concepts, handles mechanical execution at scale, and provides rapid iteration. Humans provide creative direction and final taste; AI handles the heavy lifting.',
+    rel:{Q4:2.0, Q10:1.1, Q8:0.5}
+  },
+  {
+    title:'Empathy-Enhanced AI Interaction Layer',
+    icon:'💡', iconBg:'rgba(99,102,241,0.12)',
+    type:'augment',
+    desc:'Add AI-powered sentiment analysis, emotional tone detection, and conversation guidance as a layer beneath human interactions. The AI provides real-time coaching to human agents — flagging emotional shifts, suggesting empathetic responses, and improving relationship outcomes.',
+    rel:{Q6:2.0, Q5:1.4, Q9:0.6}
+  },
+  {
+    title:'Intelligent Scheduling & Coordination Agent',
+    icon:'📅', iconBg:'rgba(34,211,238,0.1)',
+    type:'full',
+    desc:'Let an AI agent own all scheduling, prioritization, and coordination logistics. It optimizes calendars, allocates resources, resolves conflicts, sends updates, and adapts plans dynamically — freeing humans from the administrative overhead of coordination.',
+    rel:{Q1:1.8, Q5:1.1, Q7:1.5}
+  },
+  {
+    title:'Automated Quality Assurance & Compliance Agent',
+    icon:'✅', iconBg:'rgba(34,197,94,0.1)',
+    type:'full',
+    desc:'Implement an AI agent that reviews every output against quality standards, regulatory requirements, and internal policies. It catches errors instantly, ensures consistency, generates audit trails, and flags non-compliance — replacing slow, manual QA cycles.',
+    rel:{Q7:2.0, Q1:1.4, Q8:0.9}
+  },
+  {
+    title:'AI-Powered Research & Intelligence Agent',
+    icon:'🔎', iconBg:'rgba(167,139,250,0.1)',
+    type:'full',
+    desc:'Deploy an AI research agent to continuously scan, gather, synthesize, and brief you on information across the web, databases, and internal sources. Hours of manual research compressed into minutes of AI-curated intelligence briefings.',
+    rel:{Q2:1.9, Q10:1.3, Q8:0.8}
+  },
+  {
+    title:'Physical Process Guidance & Optimization AI',
+    icon:'🦾', iconBg:'rgba(234,179,8,0.12)',
+    type:'partial',
+    desc:'Use computer vision, sensors, and AI agents to monitor physical operations in real time. The AI guides human workers with step-by-step instruction, detects quality issues, optimizes physical workflows, and handles all planning and scheduling of physical tasks.',
+    rel:{Q3:2.0, Q7:1.2, Q1:0.9}
+  },
+  {
+    title:'AI Onboarding & Training Agent',
+    icon:'🎓', iconBg:'rgba(99,102,241,0.12)',
+    type:'partial',
+    desc:'Capture institutional expertise in an interactive AI training agent that onboards new staff, answers procedural questions in real time, certifies competency, and adapts to each learner — eliminating the bottleneck of senior staff availability for training.',
+    rel:{Q8:1.8, Q5:1.1, Q1:0.9}
+  },
+  {
+    title:'Predictive Risk & Scenario Modeling Agent',
+    icon:'📈', iconBg:'rgba(239,68,68,0.1)',
+    type:'augment',
+    desc:'Embed an AI agent that continuously models future scenarios, quantifies risks, and stress-tests decisions before they\'re made. Humans retain authority over high-stakes choices — now armed with probabilistic forecasts and AI-generated contingency plans.',
+    rel:{Q9:2.0, Q8:1.2, Q2:1.0}
+  }
+];
+
+/* ════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════ */
+let role = '';
+let qIndex = 0;
+let answers = {};
+
+/* ════════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════ */
+function show(id) {
+  ['s-welcome','s-questions','s-analysis','s-results'].forEach(s => {
+    const el = document.getElementById(s);
+    el.classList.add('hidden');
+    el.classList.remove('animate-in');
+  });
+  const target = document.getElementById(id);
+  target.classList.remove('hidden');
+  void target.offsetWidth; // reflow
+  target.classList.add('animate-in');
+}
+
+function fillRole(r) {
+  document.getElementById('role-input').value = r;
+  document.getElementById('role-input').focus();
+}
+
+/* ════════════════════════════════════════════════════
+   WELCOME → START
+═══════════════════════════════════════════════════ */
+function startAnalysis() {
+  role = document.getElementById('role-input').value.trim();
+  if (!role) {
+    const inp = document.getElementById('role-input');
+    inp.style.borderColor = 'rgba(239,68,68,0.7)';
+    inp.style.boxShadow = '0 0 0 3px rgba(239,68,68,0.15)';
+    inp.placeholder = 'Please enter a role to continue!';
+    setTimeout(() => {
+      inp.style.borderColor = '';
+      inp.style.boxShadow = '';
+      inp.placeholder = 'e.g. Financial Analyst, Customer Support, Nurse…';
+    }, 2200);
+    return;
+  }
+  qIndex = 0;
+  answers = {};
+  document.getElementById('role-pill').textContent = '🎯 ' + role;
+  show('s-questions');
+  renderQuestion();
+}
+
+/* ════════════════════════════════════════════════════
+   QUESTIONS
+═══════════════════════════════════════════════════ */
+function renderQuestion() {
+  const q = QUESTIONS[qIndex];
+  const total = QUESTIONS.length;
+  const pct = (qIndex / total) * 100;
+
+  document.getElementById('q-count').textContent = `${qIndex+1} of ${total}`;
+  document.getElementById('progress-fill').style.width = pct + '%';
+
+  const prev = answers[q.id];
+
+  const card = document.getElementById('q-card');
+  card.style.opacity = '0';
+  card.style.transform = 'translateX(28px)';
+  card.style.transition = 'none';
+
+  card.innerHTML = `
+    <div class="q-tag">${q.theme}</div>
+    <div class="q-text">${q.text}</div>
+    <div class="options" id="opts">
+      ${q.opts.map((o,i)=>`
+        <button class="option${prev===o.v?' selected':''}" onclick="selectOpt(${o.v},this)">
+          <div class="opt-radio"></div>
+          <span>${o.l}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div class="q-footer">
+      <button class="q-back" onclick="goBack()" ${qIndex===0?'style="visibility:hidden"':''}>← Back</button>
+      <button class="q-next${prev!==undefined?' active':''}" id="q-next-btn" onclick="nextQ()">
+        ${qIndex===total-1?'See My Results →':'Next →'}
+      </button>
+    </div>
+  `;
+
+  setTimeout(() => {
+    card.style.transition = 'opacity 0.35s ease, transform 0.35s cubic-bezier(0.22,1,0.36,1)';
+    card.style.opacity = '1';
+    card.style.transform = 'translateX(0)';
+  }, 20);
+}
+
+function selectOpt(v, btn) {
+  answers[QUESTIONS[qIndex].id] = v;
+  document.querySelectorAll('#opts .option').forEach(o => o.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('q-next-btn').classList.add('active');
+}
+
+function nextQ() {
+  if (answers[QUESTIONS[qIndex].id] === undefined) return;
+  qIndex++;
+  if (qIndex >= QUESTIONS.length) { runAnalysis(); return; }
+  animateCard('right');
+  setTimeout(renderQuestion, 180);
+}
+
+function goBack() {
+  if (qIndex === 0) return;
+  qIndex--;
+  animateCard('left');
+  setTimeout(renderQuestion, 180);
+}
+
+function animateCard(dir) {
+  const card = document.getElementById('q-card');
+  card.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+  card.style.opacity = '0';
+  card.style.transform = dir === 'right' ? 'translateX(-28px)' : 'translateX(28px)';
+}
+
+/* ════════════════════════════════════════════════════
+   ANALYSIS
+═══════════════════════════════════════════════════ */
+function runAnalysis() {
+  show('s-analysis');
+  const steps = [1,2,3,4];
+  const delay = [700, 1300, 1900, 2500];
+  steps.forEach((n, i) => {
+    setTimeout(() => {
+      const el = document.getElementById('step-' + n);
+      el.classList.add('done');
+      el.querySelector('.step-icon').textContent = '✓';
+    }, delay[i]);
+  });
+  setTimeout(showResults, 3200);
+}
+
+/* ════════════════════════════════════════════════════
+   SCORING
+═══════════════════════════════════════════════════ */
+function calcScore() {
+  const {Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9,Q10} = answers;
+
+  // Positive = more replaceable by AI
+  const pos = Q1*2.0 + Q2*1.5 + Q7*1.8 + Q10*1.4 + Q8*0.4;
+  // Negative = less replaceable (inverted scale)
+  const neg = (6-Q3)*1.3 + (6-Q4)*1.2 + (6-Q5)*0.8 + (6-Q6)*1.5 + (6-Q9)*1.1;
+
+  const raw = pos + neg;
+
+  // Theoretical min/max
+  // pos_min = 1*2.0+1*1.5+1*1.8+1*1.4+1*0.4 = 7.1
+  // neg_min = 1*1.3+1*1.2+1*0.8+1*1.5+1*1.1 = 5.9  → raw_min = 13.0
+  // pos_max = 5*7.1 = 35.5
+  // neg_max = 5*5.9 = 29.5  → raw_max = 65.0
+  const MIN = 13.0, MAX = 65.0;
+  const score = Math.round(((raw - MIN) / (MAX - MIN)) * 9 + 1);
+  return Math.min(10, Math.max(1, score));
+}
+
+function getVerdict(score) {
+  if (score <= 2) return { label:'Human Essential',    color:'#22c55e',  desc:'This role relies on deeply human capabilities that current AI cannot replicate. Technology can provide minimal support, but cannot replace the core value you deliver.' };
+  if (score <= 4) return { label:'Mostly Human-Led',  color:'#84cc16',  desc:'AI can meaningfully assist with specific subtasks, but human judgment, creativity, and context remain dominant. A light augmentation model works best here.' };
+  if (score <= 6) return { label:'Hybrid Opportunity', color:'#eab308', desc:'Significant AI partnership potential exists. A hybrid human-AI model — with AI handling the structured parts and humans owning judgment calls — would unlock major efficiency gains.' };
+  if (score <= 8) return { label:'Highly Automatable', color:'#f97316', desc:'Most functions of this role can be delegated to AI agents. Human oversight, exception handling, and relationship-sensitive situations remain valuable, but the core workflow is automatable.' };
+  return           { label:'Prime AI Target',         color:'#ef4444',  desc:'This role is ideally suited for full AI agent replacement. Structured, data-intensive, and rule-based — the conditions are perfect for autonomous AI execution.' };
+}
+
+function topSuggestions() {
+  return SUGGESTIONS
+    .map(s => {
+      let score = 0;
+      for (const [qId, w] of Object.entries(s.rel)) {
+        score += (answers[qId] || 3) * w;
+      }
+      return {...s, _score: score};
+    })
+    .sort((a,b) => b._score - a._score)
+    .slice(0,5);
+}
+
+/* ════════════════════════════════════════════════════
+   RESULTS
+═══════════════════════════════════════════════════ */
+function showResults() {
+  const score   = calcScore();
+  const verdict = getVerdict(score);
+  const sugs    = topSuggestions();
+  const circ    = 2 * Math.PI * 80; // r=80
+  const offset  = circ * (1 - score / 10);
+
+  const typeMap = {
+    full:    { label:'Full Replacement',    cls:'badge-full'    },
+    partial: { label:'Partial Replacement', cls:'badge-partial' },
+    augment: { label:'AI Augmentation',     cls:'badge-augment' }
+  };
+
+  document.getElementById('results-content').innerHTML = `
+    <div class="role-pill" style="margin-bottom:1.25rem;">🎯 ${role}</div>
+
+    <!-- Score card -->
+    <div class="card" style="margin-bottom:1rem;">
+      <div class="results-header">
+        <div class="gauge-wrap">
+          <svg width="200" height="200" viewBox="0 0 200 200">
+            <circle cx="100" cy="100" r="80" fill="none"
+              stroke="rgba(255,255,255,0.05)" stroke-width="18"/>
+            <circle cx="100" cy="100" r="80" fill="none"
+              stroke="url(#g1)" stroke-width="18"
+              stroke-linecap="round"
+              stroke-dasharray="${circ}"
+              stroke-dashoffset="${circ}"
+              id="gauge-arc"
+              style="transition:stroke-dashoffset 1.4s cubic-bezier(0.34,1.56,0.64,1);"
+            />
+            <defs>
+              <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#22d3ee"/>
+                <stop offset="100%" stop-color="#6366f1"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="gauge-text">
+            <div class="gauge-number" id="gauge-num">0</div>
+            <div class="gauge-out">/ 10</div>
+          </div>
+        </div>
+
+        <div class="score-verdict" style="color:${verdict.color}">${verdict.label}</div>
+        <div class="score-blurb">${verdict.desc}</div>
+
+        <div class="risk-bar">
+          <span class="risk-label">Low Risk</span>
+          <div class="risk-track">
+            <div class="risk-marker" id="risk-marker" style="left:0%"></div>
+          </div>
+          <span class="risk-label">High Risk</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dimension breakdown -->
+    <div class="card" style="margin-bottom:1rem; padding:1.5rem;">
+      <div style="font-size:0.8rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);margin-bottom:1rem;">Response Summary</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;" id="dim-grid">
+        ${QUESTIONS.map(q=>{
+          const v = answers[q.id]||1;
+          const pct = (v-1)/4*100;
+          const col = pct<30?'var(--green)':pct<60?'var(--yellow)':'var(--red)';
+          return `
+            <div style="padding:0.6rem;background:rgba(255,255,255,0.02);border:1px solid var(--border);border-radius:0.5rem;">
+              <div style="font-size:0.72rem;color:var(--muted);margin-bottom:0.35rem;">${q.theme}</div>
+              <div style="display:flex;align-items:center;gap:0.5rem;">
+                <div style="flex:1;height:4px;background:rgba(255,255,255,0.07);border-radius:999px;overflow:hidden;">
+                  <div style="height:100%;width:${pct}%;background:${col};border-radius:999px;"></div>
+                </div>
+                <span style="font-size:0.75rem;font-weight:700;color:${col};">${v}/5</span>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <!-- Suggestions -->
+    <div class="section-title">5 AI Agent Implementation Strategies</div>
+
+    ${sugs.map((s,i)=>{
+      const tm = typeMap[s.type];
+      return `
+        <div class="sug-card" style="animation-delay:${i*0.08}s;">
+          <div class="sug-head">
+            <div class="sug-icon" style="background:${s.iconBg};">${s.icon}</div>
+            <div class="sug-meta">
+              <div class="sug-name">${s.title}</div>
+              <span class="sug-badge ${tm.cls}">${tm.label}</span>
+            </div>
+          </div>
+          <div class="sug-desc">${s.desc}</div>
+        </div>`;
+    }).join('')}
+
+    <div class="restart-wrap">
+      <button class="btn-restart" onclick="restart()">Analyze Another Role</button>
+      <button class="btn-share" onclick="copyResult(${score},'${verdict.label}')">Copy Score</button>
+    </div>
+  `;
+
+  show('s-results');
+
+  // Animate gauge
+  setTimeout(() => {
+    document.getElementById('gauge-arc').style.strokeDashoffset = offset;
+    document.getElementById('risk-marker').style.left = ((score-1)/9*100) + '%';
+
+    let cur = 0;
+    const interval = setInterval(() => {
+      cur++;
+      const el = document.getElementById('gauge-num');
+      if (el) el.textContent = cur;
+      if (cur >= score) clearInterval(interval);
+    }, 1400 / score);
+  }, 150);
+}
+
+function restart() {
+  document.getElementById('role-input').value = '';
+  role = ''; qIndex = 0; answers = {};
+  show('s-welcome');
+}
+
+function copyResult(score, verdict) {
+  const text = `My role "${role}" scored ${score}/10 on the RoleAI Analyzer — "${verdict}". Try it yourself!`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('.btn-share');
+      if (btn) { btn.textContent = 'Copied ✓'; setTimeout(()=>{ btn.textContent='Copy Score'; }, 2000); }
+    });
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   KEYBOARD
+═══════════════════════════════════════════════════ */
+document.getElementById('role-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startAnalysis();
+});
+</script>
+</body>
+</html>
